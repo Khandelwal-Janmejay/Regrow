@@ -19,7 +19,7 @@ This project is based on previous independent research done by me on Neural Cell
 
 ## Day 3
  - Model trained, js onnx created for runtime inference and nca_inference.js updated to match new weight and training architectural changes
- - Scripted and editted video for demo of the model.
+ - Scripted and edited video for demo of the model.
 # Neural Cellular Automata with Factored Conditioning & Regeneration
 
 ## Overview
