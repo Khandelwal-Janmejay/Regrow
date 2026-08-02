@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NCA Morphogenesis Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        .class-grid, .variant-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        canvas.damage-mode {
+            cursor: crosshair !important;
+            border-color: #ff4444 !important;
+        }
+
+        .damage-mode-indicator {
+            font-size: 11px;
+            color: #ff4444;
+            text-align: center;
+            margin-top: 8px;
+            font-weight: 500;
+        }
+        .class-btn, .variant-btn {
+            padding: 12px 16px;
+            font-size: 13px;
+            text-align: left;
+            background: #0a0a0a;
+            border: 1px solid #222;
+            color: #e0e0e0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .class-btn:hover, .variant-btn:hover {
+            background: #1a1a1a;
+            border-color: #333;
+        }
+
+        .class-btn.active, .variant-btn.active {
+            border-color: #2a6ae8;
+            background: #0d1a33;
+            color: #fff;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        body {
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Consolas', monospace;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+        }
+
+        header {
+            margin-bottom: 32px;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #ffffff;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: #888;
+            font-weight: 400;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 24px;
+        }
+
+        .canvas-area {
+            background: #111;
+            border: 1px solid #222;
+            border-radius: 8px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        canvas {
+            border: 1px solid #333;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        button {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #e0e0e0;
+            padding: 10px 20px;
+            font-family: inherit;
+            font-size: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-weight: 500;
+        }
+
+        button:hover {
+            background: #222;
+            border-color: #444;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button.primary {
+            background: #2a6ae8;
+            border-color: #2a6ae8;
+            color: #fff;
+        }
+
+        button.primary:hover {
+            background: #3474f2;
+            border-color: #3474f2;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel {
+            background: #111;
+            border: 1px solid #222;
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #666;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .emoji-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .emoji-btn {
+            aspect-ratio: 1;
+            padding: 8px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #0a0a0a;
+            border: 1px solid #222;
+        }
+
+        .emoji-btn.active {
+            border-color: #2a6ae8;
+            background: #0d1a33;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #1a1a1a;
+            font-size: 12px;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: #666;
+        }
+
+        .info-value {
+            color: #e0e0e0;
+            font-weight: 500;
+        }
+
+        .status {
+            font-size: 11px;
+            color: #888;
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Neural Cellular Automata — Morphogenesis Demo</h1>
+            <div class="subtitle">Self-organizing growth from single seed, engineered regeneration</div>
+        </header>
+
+        <div class="main-grid">
+            <div class="canvas-area">
+                <canvas id="canvas" width="400" height="400"></canvas>
+                <div class="controls">
+                    <button id="damageBtn">Apply Damage</button>
+                    <button id="regrowBtn" class="primary">Regrow</button>
+                    <button id="resetBtn">Reset</button>
+                </div>
+                <div class="status" id="status">Click an emoji to begin</div>
+            </div>
+
+            <div class="sidebar">
+                <div class="panel">
+                    <div class="panel-title">Select Class</div>
+                    <div class="class-grid" id="classGrid">
+                    </div>
+                </div>
+
+
+                <div class="panel">
+                    <div class="panel-title">Select Variant Style</div>
+                    <div class="variant-grid" id="variantGrid">
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <button id="startGrowthBtn" class="primary" style="width: 100%; margin-bottom: 16px;" disabled>Start Growth</button>
+                    <div class="info-row">
+                        <span class="info-label">Class</span>
+                        <span class="info-value" id="infoClass">—</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Variant</span>
+                        <span class="info-value" id="infoVariant">—</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Step</span>
+                        <span class="info-value" id="infoStep">0</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Status</span>
+                        <span class="info-value" id="infoStatus">Idle</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="nca_inference.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
